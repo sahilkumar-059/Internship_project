@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="en" >
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ultimate Trivia Quest - Enhanced Edition</title>
+
+  <!-- Tailwind CSS v3 CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Animate.css -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+
+  <!-- Howler.js Sound Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.3/howler.min.js"></script>
+
+  <style>
+    /* Custom Scrollbar for answers */
+    #answers::-webkit-scrollbar {
+      width: 8px;
+    }
+    #answers::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    #answers::-webkit-scrollbar-thumb {
+      background-color: #4f46e5; /* Indigo-600 */
+      border-radius: 20px;
+      border: 2px solid transparent;
+    }
+
+    /* Circular timer ring */
+    .timer-circle {
+      position: relative;
+      width: 80px;
+      height: 80px;
+      margin: 0 auto;
+    }
+    .timer-circle svg {
+      transform: rotate(-90deg);
+    }
+    .timer-circle circle {
+      stroke-width: 8;
+      fill: none;
+    }
+    .timer-circle .bg-ring {
+      stroke: #374151; /* Gray 700 */
+    }
+    .timer-circle .progress-ring {
+      stroke: #60a5fa; /* Blue-400 */
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear;
+    }
+
+    /* Tooltip Container */
+    [data-tooltip] {
+      position: relative;
+      cursor: pointer;
+    }
+    [data-tooltip]::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      bottom: 125%;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: #1f2937;
+      color: white;
+      padding: 6px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+      font-size: 0.75rem;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s;
+      pointer-events: none;
+      z-index: 20;
+    }
+    [data-tooltip]:hover::after,
+    [data-tooltip]:focus-visible::after {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    /* Confetti particle burst */
+    @keyframes confetti-fall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(120px) rotate(360deg); opacity: 0; }
+    }
+    .confetti {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background-color: #facc15; /* Yellow-400 */
+      opacity: 0;
+      border-radius: 2px;
+      animation: confetti-fall 1s forwards;
+      pointer-events: none;
+    }
+    .confetti.blue  { background-color: #3b82f6; } /* Blue-500 */
+    .confetti.red   { background-color: #ef4444; } /* Red-500 */
+    .confetti.green { background-color: #22c55e; } /* Green-500 */
+
+    /* Dark mode classes */
+    .dark body {
+      background: linear-gradient(45deg, #1e293b, #0f172a);
+      color: #e0e7ff;
+    }
+
+    /* Smooth theme transition */
+    body {
+      transition: background-color 0.5s, color 0.5s;
+    }
+  </style>
+
+</head>
+<body class="bg-gradient-to-b from-indigo-700 to-indigo-900 text-indigo-100 min-h-screen flex flex-col font-sans selection:bg-indigo-400 selection:text-indigo-900">
+
+  <div id="app" class="max-w-xl mx-auto flex-grow flex flex-col p-4">
+
+    <!-- Top bar with theme toggle -->
+    <header class="flex justify-between items-center mb-3 select-none">
+      <h1 class="text-3xl font-extrabold tracking-wide inline-flex items-center gap-2">
+        <span class="text-yellow-400 animate-pulse">🧠</span> Ultimate Trivia Quest
+      </h1>
+      <button id="theme-btn" aria-label="Toggle Dark/Light theme" class="bg-indigo-600 hover:bg-indigo-800 rounded-md p-2 text-xl" title="Toggle Dark/Light mode">
+        🌙
+      </button>
+    </header>
+
+    <!-- Main content: will swap screens inside -->
+    <main class="flex-grow bg-indigo-800 bg-opacity-40 rounded-xl p-4 flex flex-col shadow-xl relative">
+
+      <!-- Screens stacked and toggled -->
+
+      <!-- --- HOME / DASHBOARD --- -->
+      <section id="home-screen" class="flex flex-col space-y-6 animate__animated animate__fadeIn">
+        
+        <!-- Profile Card -->
+        <div id="profile-card" class="bg-indigo-700 rounded-xl p-4 flex items-center gap-4 shadow-inner" tabindex="0" aria-label="User Profile Card">
+          <img src="" alt="User avatar" id="avatar-img" class="w-16 h-16 rounded-full border-4 border-indigo-500" />
+          <div class="flex-1 text-indigo-100 select-text">
+            <h2 id="username" class="text-xl font-semibold user-select-none">Player</h2>
+            <p>Total Points: <span id="total-points" class="font-mono">0</span></p>
+            <p>Current Streak: <span id="streak-count" class="font-mono">0</span> 🔥</p>
+            <p>Level Badge: <span id="level-badge">⭐️</span></p>
+          </div>
+          <button id="edit-profile-btn" class="px-3 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-sm" aria-label="Edit profile, username and avatar">Edit Profile ✏️</button>
+        </div>
+
+        <!-- Quick Access Tiles -->
+        <nav class="grid grid-cols-2 gap-4" role="navigation" aria-label="Main navigation tiles">
+
+          <button id="start-quiz-btn" class="bg-indigo-600 hover:bg-indigo-700 rounded-lg flex flex-col items-center justify-center aspect-square p-4 shadow-lg animate__animated animate__pulse" aria-label="Start a new quiz">
+            <div class="text-4xl mb-2" aria-hidden="true">❓</div>
+            <div class="font-semibold">Quiz</div>
+          </button>
+
+          <button id="daily-challenge-btn" class="bg-purple-600 hover:bg-purple-700 rounded-lg flex flex-col items-center justify-center aspect-square p-4 shadow-lg" aria-label="Try today's daily challenge">
+            <div class="text-4xl mb-2" aria-hidden="true">📅</div>
+            <div class="font-semibold">Daily Challenge</div>
+          </button>
+
+          <button id="leaderboard-btn" class="bg-yellow-600 hover:bg-yellow-700 rounded-lg flex flex-col items-center justify-center aspect-square p-4 shadow-lg" aria-label="View leaderboard & rankings">
+            <div class="text-4xl mb-2" aria-hidden="true">🏆</div>
+            <div class="font-semibold">Leaderboard</div>
+          </button>
+
+          <button id="shop-btn" class="bg-green-600 hover:bg-green-700 rounded-lg flex flex-col items-center justify-center aspect-square p-4 shadow-lg" aria-label="Open avatar and theme shop">
+            <div class="text-4xl mb-2" aria-hidden="true">🛍️</div>
+            <div class="font-semibold">Shop</div>
+          </button>
+
+        </nav>
+
+        <!-- Category Search & Filter -->
+        <div class="mt-6">
+          <input type="search" id="category-search" aria-label="Search categories" placeholder="Search categories or events..." 
+            class="w-full px-3 py-2 rounded-md text-gray-900 focus:ring-2 focus:ring-indigo-400" />
+        </div>
+
+      </section>
+
+      <!-- --- PROFILE EDIT MODAL --- -->
+      <section id="profile-edit-screen" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-40" role="dialog" aria-modal="true" aria-labelledby="profile-edit-title">
+        <form id="profile-edit-form" class="bg-indigo-900 p-6 rounded-xl max-w-sm w-full animate__animated animate__zoomIn" autocomplete="off">
+          <h2 id="profile-edit-title" class="text-2xl font-bold mb-4">Edit Profile</h2>
+          <label for="input-username" class="block font-semibold mb-1">Username</label>
+          <input type="text" id="input-username" name="username" maxlength="20" required class="w-full rounded-md px-3 py-2 mb-4 text-indigo-900" />
+          <label class="block font-semibold mb-1">Select Avatar</label>
+          <div class="grid grid-cols-5 gap-3 mb-4" role="radiogroup" aria-label="Choose avatar">
+            <!-- avatars inserted by JS -->
+          </div>
+          <div class="flex justify-end space-x-4">
+            <button type="button" id="cancel-edit-btn" class="px-4 py-2 rounded-md bg-gray-600 hover:bg-gray-700">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">Save</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- --- QUIZ SETUP SCREEN --- -->
+      <section id="setup-screen" class="hidden flex flex-col space-y-4 animate__animated">
+        <h2 class="text-2xl font-bold text-center mb-2">Choose Category & Difficulty</h2>
+        <div class="flex gap-4 flex-wrap justify-center">
+          <div class="flex flex-col">
+            <label for="category-select" class="font-semibold mb-1">Category</label>
+            <select id="category-select" class="rounded-md p-2 text-indigo-900">
+              <option value="17">🧪 Science</option>
+              <option value="23">🏰 History</option>
+              <option value="21">⚽ Sports</option>
+              <option value="12">🎵 Music</option>
+              <option value="9">🖼️ General Knowledge</option>
+              <option value="25">📺 TV & Film</option>
+              <option value="18">📚 Literature</option>
+              <option value="22">🌍 Geography</option>
+              <option value="27">🎨 Art</option>
+              <!-- add more Open Trivia DB categories if you want -->
+            </select>
+          </div>
+          <div class="flex flex-col">
+            <label for="difficulty-select" class="font-semibold mb-1">Difficulty</label>
+            <select id="difficulty-select" class="rounded-md p-2 text-indigo-900">
+              <option value="easy">Easy</option>
+              <option value="medium" selected>Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+        </div>
+        <button id="start-quiz-btn-2" class="w-full bg-indigo-600 hover:bg-indigo-700 py-3 rounded-lg text-xl font-semibold mt-4">Start Quiz ➡️</button>
+
+        <button id="back-home-btn1" class="mt-4 self-center text-indigo-300 hover:text-indigo-100 underline cursor-pointer" aria-label="Back to home screen">Back to Home</button>
+      </section>
+
+      <!-- --- QUIZ PLAY SCREEN --- -->
+      <section id="quiz-screen" class="hidden flex flex-col space-y-5">
+        <div class="flex justify-between items-center select-none">
+          <div class="flex gap-4 items-center">
+            <div title="Your level" class="flex items-center gap-1">
+              <span class="text-lg font-bold">Level:</span>
+              <span id="level-display" class="inline-flex items-center space-x-1 text-yellow-400 font-mono text-lg" aria-live="polite" aria-atomic="true"></span>
+            </div>
+            <div title="Your current streak" class="flex items-center gap-1">
+              <span>🔥</span><span id="streak-display" class="font-mono" aria-live="polite" aria-atomic="true"></span>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-lg font-bold select-text" title="Total score">Score:</span>
+            <span id="score-display" class="font-mono text-lg" aria-live="polite" aria-atomic="true">0</span>
+          </div>
+        </div>
+
+        <!-- Lifelines Panel -->
+        <div id="lifelines-panel" class="flex gap-4 justify-center" role="region" aria-label="Available lifelines">
+          <!-- lifelines inserted by JS -->
+        </div>
+
+        <!-- Timer circle and progress -->
+        <div class="mx-auto">
+          <div class="timer-circle" aria-hidden="true">
+            <svg width="80" height="80" viewBox="0 0 100 100" aria-hidden="true" >
+              <circle class="bg-ring" cx="50" cy="50" r="44" stroke-width="8"/>
+              <circle class="progress-ring" cx="50" cy="50" r="44" stroke-width="8" stroke-dasharray="276.46" stroke-dashoffset="0" />
+            </svg>
+            <div id="timer-number" class="absolute inset-0 flex items-center justify-center font-mono text-2xl select-none pointer-events-none">
+              15
+            </div>
+          </div>
+          <div aria-live="polite" aria-atomic="true" id="question-progress" class="text-center mt-1 text-indigo-200 font-mono"></div>
+        </div>
+
+        <!-- Question Card -->
+        <article id="question-card" class="bg-indigo-900 bg-opacity-90 rounded-xl p-5 shadow-lg text-xl leading-relaxed relative animate__animated" aria-live="polite" aria-atomic="true" aria-describedby="question-progress">
+          <div id="question-category" class="absolute top-3 left-3 flex items-center gap-1 text-indigo-300 text-sm font-semibold select-text" aria-hidden="true">
+            <span id="question-category-emoji"></span>
+            <span id="question-category-name"></span>&nbsp; - &nbsp;<span id="question-difficulty" class="capitalize font-bold"></span>
+          </div>
+          <p id="question-text" class="select-text"></p>
+
+          <!-- Hint Text -->
+          <p id="hint-text" class="mt-4 italic text-indigo-300 hidden" aria-live="polite" aria-atomic="true"></p>
+
+        </article>
+
+        <!-- Answers -->
+        <section id="answers" class="grid grid-cols-1 gap-4 max-h-72 overflow-y-auto" role="list" tabindex="0" aria-label="Answer choices">
+          <!-- Answer buttons added dynamically -->
+        </section>
+
+        <!-- Confetti container -->
+        <div id="confetti-container" class="pointer-events-none fixed inset-0 z-50"></div>
+
+        <!-- Controls -->
+        <div class="flex justify-between gap-4">
+
+          <button id="skip-btn" class="flex-1 disabled:opacity-50 disabled:cursor-not-allowed bg-indigo-600 hover:bg-indigo-700 rounded-lg py-2 font-semibold flex items-center justify-center gap-2" aria-label="Skip this question (uses skip lifeline)" disabled>
+            ⏭️ Skip Question
+          </button>
+
+          <button id="next-btn" class="flex-1 disabled:opacity-50 disabled:cursor-not-allowed bg-yellow-500 hover:bg-yellow-600 rounded-lg py-2 font-semibold hidden" aria-label="Go to next question">
+            Next ➡️
+          </button>
+
+        </div>
+
+        <button id="quit-quiz-btn" class="mt-3 self-center text-indigo-400 hover:text-indigo-200 underline focus:outline-none" aria-label="Quit quiz and return to home screen">Quit Quiz ❌</button>
+      </section>
+
+      <!-- --- DAILY CHALLENGE SCREEN --- -->
+      <section id="daily-challenge-screen" class="hidden flex flex-col space-y-6 animate__animated">
+        <h2 class="text-3xl font-bold text-center mb-4">📅 Daily Challenge</h2>
+        <p class="text-center max-w-lg mx-auto">
+          Complete a special 5-question challenge every day to earn bonus rewards and increase your streak!
+        </p>
+
+        <button id="start-daily-btn" class="w-full bg-purple-600 hover:bg-purple-700 py-3 rounded-lg text-xl font-semibold">Start Daily Challenge 🚀</button>
+        <button id="back-home-btn2" class="mt-4 self-center text-purple-300 hover:text-purple-100 underline cursor-pointer" aria-label="Back to home screen">Back to Home</button>
+      </section>
+
+      <!-- --- LEADERBOARD SCREEN --- -->
+      <section id="leaderboard-screen" class="hidden flex flex-col space-y-6 animate__animated">
+        <h2 class="text-3xl font-bold text-center mb-4">🏆 Leaderboard</h2>
+
+        <div role="tablist" aria-label="Leaderboard Tabs" class="flex justify-center gap-4 mb-4">
+          <button class="tab-btn px-4 py-2 rounded-lg bg-indigo-600 text-indigo-100 font-semibold" data-tab="global" aria-selected="true" role="tab" tabindex="0">Global</button>
+          <button class="tab-btn px-4 py-2 rounded-lg bg-indigo-700 text-indigo-300 font-semibold" data-tab="friends" aria-selected="false" role="tab" tabindex="-1">Friends</button>
+        </div>
+
+        <div id="leaderboard-list" class="bg-indigo-700 rounded-xl shadow-inner p-4 space-y-3 max-h-72 overflow-y-auto" role="region" aria-live="polite" aria-relevant="additions">
+          <!-- leaderboard entries inserted by JS -->
+        </div>
+
+        <button id="back-home-btn3" class="mt-4 self-center text-indigo-300 hover:text-indigo-100 underline cursor-pointer" aria-label="Back to home screen">Back to Home</button>
+      </section>
+
+      <!-- --- SHOP SCREEN --- -->
+      <section id="shop-screen" class="hidden flex flex-col space-y-6 animate__animated">
+        <h2 class="text-3xl font-bold text-center mb-4">🛍️ Shop</h2>
+
+        <p class="text-center max-w-lg mx-auto mb-4">
+          Spend your coins on avatar skins, theme packs, and lifeline refills!
+        </p>
+
+        <div id="coins-display" class="text-center text-2xl font-bold text-yellow-400 mb-4" aria-live="polite" aria-atomic="true">
+          Coins: 0 🪙
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+
+          <!-- Shop Items (avatars, lifeline refills, themes) -->
+
+          <!-- Avatars -->
+          <div class="shop-item bg-indigo-700 rounded-lg p-4 shadow-lg flex flex-col items-center cursor-pointer hover:ring-2 hover:ring-indigo-500 transition relative" tabindex="0" role="button" aria-label="Buy avatar skin 1 for 50 coins" data-type="avatar" data-id="avatar2" data-price="50">
+            <img src="https://i.pravatar.cc/64?u=1" alt="Avatar Skin 1" class="rounded-full mb-2" />
+            <div>Avatar Skin 1</div>
+            <div class="text-yellow-400 font-semibold">50 🪙</div>
+          </div>
+
+          <div class="shop-item bg-indigo-700 rounded-lg p-4 shadow-lg flex flex-col items-center cursor-pointer hover:ring-2 hover:ring-indigo-500 transition relative" tabindex="0" role="button" aria-label="Buy avatar skin 2 for 70 coins" data-type="avatar" data-id="avatar3" data-price="70">
+            <img src="https://i.pravatar.cc/64?u=2" alt="Avatar Skin 2" class="rounded-full mb-2" />
+            <div>Avatar Skin 2</div>
+            <div class="text-yellow-400 font-semibold">70 🪙</div>
+          </div>
+
+          <!-- Lifeline refill -->
+          <div class="shop-item bg-indigo-700 rounded-lg p-4 shadow-lg flex flex-col items-center cursor-pointer hover:ring-2 hover:ring-indigo-500 transition relative" tabindex="0" role="button" aria-label="Buy lifeline refill for 100 coins" data-type="lifeline" data-id="refill" data-price="100">
+            <div class="text-5xl mb-2 select-none">💡</div>
+            <div>Lifeline Refill</div>
+            <div class="text-yellow-400 font-semibold">100 🪙</div>
+          </div>
+
+          <!-- Theme pack -->
+          <div class="shop-item bg-indigo-700 rounded-lg p-4 shadow-lg flex flex-col items-center cursor-pointer hover:ring-2 hover:ring-indigo-500 transition relative" tabindex="0" role="button" aria-label="Buy neon theme pack for 150 coins" data-type="theme" data-id="neon" data-price="150">
+            <div class="text-5xl mb-2 select-none">🌈</div>
+            <div>Neon Theme Pack</div>
+            <div class="text-yellow-400 font-semibold">150 🪙</div>
+          </div>
+
+          <!-- More items could go here -->
+
+        </div>
+
+        <button id="back-home-btn4" class="mt-6 self-center text-indigo-300 hover:text-indigo-100 underline cursor-pointer" aria-label="Back to home screen">Back to Home</button>
+
+      </section>
+
+      <!-- --- END SCREEN --- -->
+      <section id="end-screen" class="hidden flex flex-col items-center animate__animated space-y-6">
+        <h2 class="text-4xl font-extrabold text-yellow-400 animate__animated animate__tada">🎉 Quiz Complete! 🎉</h2>
+        <p class="text-2xl max-w-lg text-center">You scored <span id="final-score-display" class="font-bold"></span> points.</p>
+
+        <div class="flex gap-3" role="group" aria-label="Quiz Completion Actions">
+          <button id="share-btn" class="bg-blue-600 hover:bg-blue-700 px-5 py-3 rounded-lg font-semibold transition flex gap-2 items-center" aria-label="Share your score on social media">
+            <span>📤 Share</span>
+          </button>
+          <button id="play-again-btn" class="bg-indigo-600 hover:bg-indigo-700 px-5 py-3 rounded-lg font-semibold">Play Again 🔄</button>
+          <button id="home-from-end-btn" class="bg-gray-600 hover:bg-gray-700 px-5 py-3 rounded-lg text-gray-200">Home 🏠</button>
+        </div>
+
+      </section>
+
+
+      <!-- --- MODAL for Audience Poll --- -->
+      <div id="audience-poll-modal" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true" aria-labelledby="audience-poll-title" tabindex="-1" >
+        <div class="bg-indigo-700 rounded-xl p-6 w-full max-w-md relative">
+          <h3 id="audience-poll-title" class="text-2xl font-bold mb-4">Audience Poll</h3>
+          <ul id="audience-poll-results" class="space-y-2 mb-6" role="list"></ul>
+          <button id="close-audience-poll-btn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 rounded-lg w-full font-semibold">Close</button>
+        </div>
+      </div>
+
+      <!-- --- TOOLTIP container — for accessibility focus — -->
+      <div id="tooltip-container" class="hidden absolute z-50 pointer-events-none"></div>
+
+
+    </main>
+
+  </div>
+
+  <script>
+    (() => {
+      // =============== VARIABLES and STATE ===============
+      const TICKER_DURATION = 15000; // 15 seconds per question
+      const TIMER_STEPS = 100; // For smooth animation steps
+
+      // Avatar options for profile (IDs & images).
+      const AVATAR_LIST = [
+        {id:'avatar1', src:'https://i.pravatar.cc/64?u=default', alt:'Default avatar'},
+        {id:'avatar2', src:'https://i.pravatar.cc/64?u=1', alt:'Avatar skin 1'},
+        {id:'avatar3', src:'https://i.pravatar.cc/64?u=2', alt:'Avatar skin 2'},
+        {id:'avatar4', src:'https://i.pravatar.cc/64?u=3', alt:'Avatar skin 3'},
+        {id:'avatar5', src:'https://i.pravatar.cc/64?u=4', alt:'Avatar skin 4'},
+      ];
+
+      // Lifeline definitions
+      const LIFELINES = {
+        fiftyFifty: {
+          id: '50-50', name:'50/50', emoji:'🌓', description:'Remove two wrong answers',
+          uses: 1, maxUses: 1, cooldown: 0, lastUsed: 0,
+          cooldownTime: 0
+        },
+        skip: {
+          id: 'skip', name:'Skip', emoji:'⏭️', description:'Skip current question',
+          uses: 1, maxUses: 1, cooldown: 0, lastUsed: 0,
+          cooldownTime: 0
+        },
+        audiencePoll: {
+          id: 'audience-poll', name:'Audience Poll', emoji:'📊', description:'See audience answer poll',
+          uses: 1, maxUses: 1, cooldown: 0, lastUsed: 0,
+          cooldownTime: 0
+        },
+        hint: {
+          id: 'hint', name:'Hint', emoji:'💡', description:'Reveal a hint word',
+          uses: 1, maxUses: 1, cooldown: 0, lastUsed: 0,
+          cooldownTime: 0
+        }
+      };
+
+      // Store gamestate that persists across sessions
+      let gamestate = {
+        username: 'Player',
+        avatarId: 'avatar1',
+        totalPoints: 0,
+        streak: 0,
+        level: 1,
+        score: 0,
+        coins: 0,
+        badges: [],
+        themesUnlocked: [],
+        lifelines: {...LIFELINES},
+        currentTheme: 'dark',
+      };
+
+      // Question-related state
+      let currentQuestions = [];
+      let currentQIdx = 0;
+      let currentCategory = '17'; // Default - Science
+      let currentDifficulty = 'medium';
+      let quizActive = false;
+      let timerInterval = null;
+      let timerStartTimestamp = null;
+      let timeLeft = TICKER_DURATION;
+
+      let lifelineActive = false;
+      let usedFiftyFiftyIndexes = [];
+
+      // Screen elements refs
+      const homeScreen = document.getElementById('home-screen');
+      const profileEditScreen = document.getElementById('profile-edit-screen');
+      const setupScreen = document.getElementById('setup-screen');
+      const quizScreen = document.getElementById('quiz-screen');
+      const dailyChallengeScreen = document.getElementById('daily-challenge-screen');
+      const leaderboardScreen = document.getElementById('leaderboard-screen');
+      const shopScreen = document.getElementById('shop-screen');
+      const endScreen = document.getElementById('end-screen');
+      const audiencePollModal = document.getElementById('audience-poll-modal');
+
+      // Profile elements
+      const avatarImg = document.getElementById('avatar-img');
+      const usernameElem = document.getElementById('username');
+      const totalPointsElem = document.getElementById('total-points');
+      const streakCountElem = document.getElementById('streak-count');
+      const levelBadgeElem = document.getElementById('level-badge');
+
+      // Profile edit form
+      const profileEditForm = document.getElementById('profile-edit-form');
+      const inputUsername = document.getElementById('input-username');
+      const editProfileBtn = document.getElementById('edit-profile-btn');
+      const cancelEditBtn = document.getElementById('cancel-edit-btn');
+      const avatarRadioGroup = profileEditForm.querySelector('[role="radiogroup"]');
+
+      // Setup screen inputs
+      const categorySelect = document.getElementById('category-select');
+      const difficultySelect = document.getElementById('difficulty-select');
+
+      // Quiz screen elements
+      const levelDisplay = document.getElementById('level-display');
+      const streakDisplay = document.getElementById('streak-display');
+      const scoreDisplay = document.getElementById('score-display');
+      const lifelinesPanel = document.getElementById('lifelines-panel');
+      const questionCategoryEmoji = document.getElementById('question-category-emoji');
+      const questionCategoryName = document.getElementById('question-category-name');
+      const questionDifficulty = document.getElementById('question-difficulty');
+      const questionText = document.getElementById('question-text');
+      const hintText = document.getElementById('hint-text');
+      const answersContainer = document.getElementById('answers');
+      const nextBtn = document.getElementById('next-btn');
+      const skipBtn = document.getElementById('skip-btn');
+      const timerNumber = document.getElementById('timer-number');
+      const progressText = document.getElementById('question-progress');
+      const confettiContainer = document.getElementById('confetti-container');
+
+      // Bottom buttons etc
+      const startQuizBtn = document.getElementById('start-quiz-btn');
+      const startQuizBtn2 = document.getElementById('start-quiz-btn-2');
+      const backHomeBtn1 = document.getElementById('back-home-btn1');
+      const backHomeBtn2 = document.getElementById('back-home-btn2');
+      const backHomeBtn3 = document.getElementById('back-home-btn3');
+      const backHomeBtn4 = document.getElementById('back-home-btn4');
+      const quitQuizBtn = document.getElementById('quit-quiz-btn');
+      const dailyChallengeBtn = document.getElementById('daily-challenge-btn');
+      const startDailyBtn = document.getElementById('start-daily-btn');
+      const leaderboardBtn = document.getElementById('leaderboard-btn');
+      const shopBtn = document.getElementById('shop-btn');
+      const themeBtn = document.getElementById('theme-btn');
+
+      const finalScoreDisplay = document.getElementById('final-score-display');
+      const playAgainBtn = document.getElementById('play-again-btn');
+      const homeFromEndBtn = document.getElementById('home-from-end-btn');
+      const shareBtn = document.getElementById('share-btn');
+
+      // Audience poll modal
+      const audiencePollResults = document.getElementById('audience-poll-results');
+      const closeAudienceModalBtn = document.getElementById('close-audience-poll-btn');
+
+      // Leaderboard elements
+      const leaderboardList = document.getElementById('leaderboard-list');
+      const leaderboardTabs = leaderboardScreen.querySelectorAll('.tab-btn');
+
+      // Shop elements
+      const coinsDisplay = document.getElementById('coins-display');
+      const shopItems = Array.from(shopScreen.querySelectorAll('.shop-item'));
+
+      // Utility: Category map emoji and name lookup by ID (Open Trivia DB IDs)
+      const CATEGORY_MAP = {
+        '9': {name: 'General Knowledge', emoji: '🖼️'},
+        '12': {name: 'Music', emoji:'🎵'},
+        '17': {name: 'Science', emoji:'🧪'},
+        '18': {name: 'Literature', emoji:'📚'},
+        '21': {name: 'Sports', emoji:'⚽'},
+        '22': {name: 'Geography', emoji:'🌍'},
+        '23': {name: 'History', emoji:'🏰'},
+        '25': {name: 'TV & Film', emoji: '📺'},
+        '27': {name: 'Art', emoji: '🎨'},
+      };
+
+      // Difficulty map pretty text colors
+      const DIFFICULTY_COLOR = {
+        easy: 'text-green-400',
+        medium: 'text-yellow-400',
+        hard: 'text-red-400',
+      };
+
+      // Sound effects
+      const sounds = {
+        correct: new Howl({ src: ['https://freesound.org/data/previews/66/66717_931655-lq.mp3'], volume: 0.7 }),
+        wrong: new Howl({ src: ['https://freesound.org/data/previews/331/331912_3248244-lq.mp3'], volume: 0.7 }),
+        levelUp: new Howl({ src: ['https://freesound.org/data/previews/403/403143_5121236-lq.mp3'], volume: 0.7 }),
+        click: new Howl({ src: ['https://freesound.org/data/previews/256/256113_3263906-lq.mp3'], volume: 0.4 }),
+        lifeline: new Howl({ src: ['https://freesound.org/data/previews/272/272426_5121236-lq.mp3'], volume: 0.7 }),
+      };
+
+
+      // ================== Persistence ==================
+      // Use localStorage to persist user data and rewards
+      function loadGamestate() {
+        try {
+          const saved = localStorage.getItem('utq-gamestate');
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            // safe merge to current gamestate
+            Object.assign(gamestate, parsed);
+
+            // Ensure lifelines structure complete:
+            for (let key in LIFELINES) {
+              if (!gamestate.lifelines[key]) gamestate.lifelines[key] = {...LIFELINES[key]};
+            }
+          }
+        }
+        catch(e) {
+          // ignore parse errors etc
+        }
+      }
+      function saveGamestate() {
+        localStorage.setItem('utq-gamestate', JSON.stringify(gamestate));
+      }
+
+      // ================== UI UPDATE FUNCTIONS ==================
+
+      function updateProfileUI() {
+        const avatarData = AVATAR_LIST.find(a => a.id === gamestate.avatarId) || AVATAR_LIST[0];
+        avatarImg.src = avatarData.src;
+        avatarImg.alt = avatarData.alt;
+        usernameElem.textContent = gamestate.username;
+        totalPointsElem.textContent = gamestate.totalPoints.toLocaleString();
+        streakCountElem.textContent = gamestate.streak;
+        levelBadgeElem.textContent = '⭐'.repeat(gamestate.level);
+        coinsDisplay.textContent = `Coins: ${gamestate.coins} 🪙`;
+      }
+
+      function switchScreen(newScreenId) {
+        // Hide all main screens first
+        const screens = [
+          homeScreen, profileEditScreen, setupScreen,
+          quizScreen, dailyChallengeScreen,
+          leaderboardScreen, shopScreen, endScreen
+        ];
+        for (const s of screens) s.classList.add('hidden');
+
+        // Show requested screen, and add fade animation
+        const newScreen = document.getElementById(newScreenId);
+        if (!newScreen) return;
+        newScreen.classList.remove('hidden');
+        newScreen.classList.add('animate__animated', 'animate__fadeIn');
+        setTimeout(() => {
+          newScreen.classList.remove('animate__animated', 'animate__fadeIn');
+        }, 700);
+      }
+
+      // ================ PROFILE EDIT UI ================
+      function buildAvatarOptions() {
+        avatarRadioGroup.innerHTML = '';
+        AVATAR_LIST.forEach(({id, src, alt}, i) => {
+          const div = document.createElement('div');
+          const input = document.createElement('input');
+          input.type = 'radio';
+          input.name = 'avatar';
+          input.value = id;
+          input.id = `avatar-radio-${id}`;
+          input.classList.add('sr-only');
+          if (id === gamestate.avatarId) input.checked = true;
+
+          const label = document.createElement('label');
+          label.htmlFor = input.id;
+          label.tabIndex = 0;
+          label.className = 'cursor-pointer w-14 h-14 rounded-full block border-4 border-indigo-600 shadow-lg hover:ring-2 hover:ring-indigo-400 focus:ring-4 focus:ring-indigo-400';
+          label.title = `Select avatar ${alt}`;
+
+          const img = document.createElement('img');
+          img.src = src;
+          img.alt = alt;
+          img.className = 'w-full h-full rounded-full object-cover';
+
+          label.appendChild(img);
+
+          div.appendChild(input);
+          div.appendChild(label);
+          avatarRadioGroup.appendChild(div);
+        });
+      }
+
+      function openProfileEdit() {
+        inputUsername.value = gamestate.username || '';
+        buildAvatarOptions();
+
+        profileEditScreen.classList.remove('hidden');
+        profileEditScreen.querySelector('form').focus();
+      }
+
+      function closeProfileEdit() {
+        profileEditScreen.classList.add('hidden');
+      }
+
+      profileEditForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const newUsername = inputUsername.value.trim() || 'Player';
+        const selectedAvatarInput = profileEditForm.querySelector('input[name="avatar"]:checked');
+        if (!selectedAvatarInput) return;
+        const newAvatar = selectedAvatarInput.value;
+
+        gamestate.username = newUsername;
+        gamestate.avatarId = newAvatar;
+        saveGamestate();
+        updateProfileUI();
+        closeProfileEdit();
+      });
+
+      cancelEditBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        closeProfileEdit();
+      });
+
+      editProfileBtn.addEventListener('click', () => {
+        openProfileEdit();
+      });
+
+      // ================ LIFELINES UI ==================
+
+      function buildLifelinesUI() {
+        lifelinesPanel.innerHTML = '';
+        for (const key in gamestate.lifelines) {
+          const lifeline = gamestate.lifelines[key];
+          // Create button
+          const btn = document.createElement('button');
+          btn.id = `lifeline-btn-${lifeline.id}`;
+          btn.className = `flex gap-1 items-center px-3 py-1 rounded-full select-none cursor-pointer text-sm bg-indigo-600 hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed`;
+          btn.type = 'button';
+          btn.dataset.lifeline = lifeline.id;
+          btn.title = `${lifeline.emoji} ${lifeline.name} — ${lifeline.description} (Uses left: ${lifeline.uses})`;
+          btn.setAttribute('aria-label', `${lifeline.name} lifeline, uses left: ${lifeline.uses}`);
+          btn.disabled = !quizActive || lifeline.uses <= 0 || lifelineActive;
+
+          const emojiSpan = document.createElement('span');
+          emojiSpan.textContent = lifeline.emoji;
+          emojiSpan.className = 'text-lg';
+
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = lifeline.name;
+
+          btn.appendChild(emojiSpan);
+          btn.appendChild(nameSpan);
+
+          btn.addEventListener('click', () => useLifeline(lifeline.id, btn));
+
+          lifelinesPanel.appendChild(btn);
+        }
+      }
+
+      // =================== TIMER =======================
+      const RING_CIRCUMFERENCE = 2 * Math.PI * 44; // r = 44
+
+      function startTimer() {
+        clearInterval(timerInterval);
+        timeLeft = TICKER_DURATION;
+        timerNumber.textContent = Math.ceil(timeLeft / 1000);
+        updateTimerRing(0);
+        timerStartTimestamp = Date.now();
+
+        timerInterval = setInterval(() => {
+          const elapsed = Date.now() - timerStartTimestamp;
+          timeLeft = TICKER_DURATION - elapsed;
+          if (timeLeft <= 0) {
+            timeLeft = 0;
+            timerNumber.textContent = "0";
+            updateTimerRing(1);
+            clearInterval(timerInterval);
+            onTimeOver();
+            return;
+          }
+          timerNumber.textContent = Math.ceil(timeLeft / 1000);
+          updateTimerRing(elapsed / TICKER_DURATION);
+        }, 100);
+      }
+      function stopTimer() {
+        clearInterval(timerInterval);
+      }
+      function updateTimerRing(progress) {
+        const offset = RING_CIRCUMFERENCE * progress;
+        const progressCircle = quizScreen.querySelector('.progress-ring');
+        if (!progressCircle) return;
+        progressCircle.style.strokeDashoffset = offset;
+        // Change color based on remaining time
+        if (progress < 0.33) {
+          progressCircle.style.stroke = '#10b981'; // green
+        } else if (progress < 0.66) {
+          progressCircle.style.stroke = '#fbbf24'; // yellow
+        } else {
+          progressCircle.style.stroke = '#ef4444'; // red
+        }
+      }
+
+      // ================== QUIZ SETUP ====================
+
+      async function fetchQuestions(categoryId, difficulty, count = 10) {
+        try {
+          const url = `https://opentdb.com/api.php?amount=${count}&category=${categoryId}&difficulty=${difficulty}&type=multiple&encode=url3986`;
+          const response = await fetch(url);
+          const data = await response.json();
+          if(data.response_code !== 0) throw new Error("No questions found with selected criteria.");
+          return data.results.map(q => ({
+            question: decodeURIComponent(q.question),
+            correctAnswer: decodeURIComponent(q.correct_answer),
+            incorrectAnswers: q.incorrect_answers.map(a => decodeURIComponent(a)),
+            choices: shuffle([decodeURIComponent(q.correct_answer), ...q.incorrect_answers.map(a => decodeURIComponent(a))]),
+            categoryId: categoryId,
+            categoryName: CATEGORY_MAP[categoryId]?.name || 'Category',
+            categoryEmoji: CATEGORY_MAP[categoryId]?.emoji || '❓',
+            difficulty: q.difficulty,
+          }));
+        } catch(e) {
+          console.error('Error fetching questions:', e);
+          alert('Failed to fetch questions from server. Please try again.');
+          return [];
+        }
+      }
+
+      // ================== SHUFFLE UTILS =================
+      function shuffle(array) {
+        let currentIndex = array.length, temporaryValue, randomIndex;
+        while (currentIndex !== 0) {
+          randomIndex = Math.floor(Math.random() * currentIndex);
+          currentIndex--;
+          temporaryValue = array[currentIndex];
+          array[currentIndex] = array[randomIndex];
+          array[randomIndex] = temporaryValue;
+        }
+        return array;
+      }
+
+      // ================== QUIZ LOGIC ======================
+      function renderCurrentQuestion() {
+        const question = currentQuestions[currentQIdx];
+        if (!question) return;
+
+        // Reset
+        usedFiftyFiftyIndexes = [];
+
+        // Update category and difficulty UI
+        questionCategoryEmoji.textContent = question.categoryEmoji;
+        questionCategoryName.textContent = question.categoryName;
+        questionDifficulty.textContent = question.difficulty;
+        questionDifficulty.className = 'capitalize font-bold ' + (DIFFICULTY_COLOR[question.difficulty] || 'text-yellow-400');
+
+        questionText.textContent = question.question;
+        hintText.textContent = '';
+        hintText.classList.add('hidden');
+
+        // Update progress text
+        progressText.textContent = `Question ${currentQIdx + 1} / ${currentQuestions.length}`;
+
+        // Clear old answers
+        answersContainer.innerHTML = '';
+        nextBtn.classList.add('hidden');
+        skipBtn.disabled = false;
+        lifelineActive = false; // allow lifelines
+
+        // Build answers buttons
+        question.choices.forEach(answer => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'bg-indigo-700 hover:bg-indigo-600 rounded-lg p-3 text-left text-lg focus:ring-2 ring-indigo-400 transition select-text';
+          btn.textContent = answer;
+          btn.setAttribute('role', 'listitem');
+          btn.setAttribute('tabindex', '0');
+          btn.addEventListener('click', () => answerSelected(btn, answer));
+          answersContainer.appendChild(btn);
+        });
+
+        startTimer();
+        updateLifelinesUI();
+      }
+
+      function answerSelected(button, chosenAnswer) {
+        if (lifelineActive) return; // block answers while lifeline is resolving
+        stopTimer();
+
+        const question = currentQuestions[currentQIdx];
+
+        // Disable all answer buttons after choice
+        [...answersContainer.children].forEach(b => b.disabled = true);
+
+        const correctAnswer = question.correctAnswer;
+        if (chosenAnswer === correctAnswer) {
+          // Correct answer
+          sounds.correct.play();
+          // Calculate bonuses, scoring formula:
+          // Base: 10 points * level + time bonus (time left in seconds * 2)
+          const basePoints = 10 * gamestate.level;
+          const timeBonus = Math.ceil((timeLeft / 1000) * 2);
+          const pointsThisQ = basePoints + timeBonus;
+
+          gamestate.score += pointsThisQ;
+          gamestate.totalPoints += pointsThisQ;
+          gamestate.coins += Math.floor(pointsThisQ / 2);
+          gamestate.streak++;
+          saveGamestate();
+
+          updateProfileUI();
+
+          // Show green color + confetti
+          button.classList.add('bg-green-500', 'text-white');
+          launchConfetti();
+
+          // Highlight all correct answers green for accessibility
+          [...answersContainer.children].forEach(b => {
+            if (b.textContent === correctAnswer) {
+              b.classList.add('bg-green-500', 'text-white');
+            }
+          });
+
+          updateScoreStreakUI();
+
+          nextBtn.classList.remove('hidden');
+          skipBtn.disabled = true;
+        }
+        else {
+          // Wrong answer
+          sounds.wrong.play();
+          gamestate.streak = 0;
+          saveGamestate();
+
+          updateProfileUI();
+
+          button.classList.add('bg-red-600', 'text-white');
+          // Highlight correct
+          [...answersContainer.children].forEach(b => {
+            if (b.textContent === correctAnswer) {
+              b.classList.add('bg-green-500', 'text-white');
+            }
+            b.disabled = true;
+          });
+          updateScoreStreakUI();
+
+          nextBtn.classList.remove('hidden');
+          skipBtn.disabled = true;
+        }
+      }
+
+      function updateScoreStreakUI() {
+        scoreDisplay.textContent = gamestate.score.toLocaleString();
+        streakDisplay.textContent = gamestate.streak;
+        levelDisplay.innerHTML = '⭐️'.repeat(gamestate.level);
+      }
+
+      function onTimeOver() {
+        lifelineActive = false;
+        gamestate.streak = 0;
+        saveGamestate();
+        updateProfileUI();
+
+        // Disable answer buttons since time is over
+        [...answersContainer.children].forEach(b => b.disabled = true);
+
+        // Highlight correct answers
+        const correctAnswer = currentQuestions[currentQIdx].correctAnswer;
+        [...answersContainer.children].forEach(b => {
+          if (b.textContent === correctAnswer) {
+            b.classList.add('bg-green-500', 'text-white');
+          }
+        });
+
+        nextBtn.classList.remove('hidden');
+        skipBtn.disabled = true;
+
+        updateScoreStreakUI();
+      }
+
+      function nextQuestion() {
+        if (currentQIdx + 1 < currentQuestions.length) {
+          currentQIdx++;
+          renderCurrentQuestion();
+        }
+        else {
+          // Level complete, advance to next or end quiz
+          gamestate.level++;
+          gamestate.coins += 20; // level up bonus
+          sounds.levelUp.play();
+          saveGamestate();
+          updateProfileUI();
+
+          if (gamestate.level > 5) {
+            endQuiz();
+          }
+          else {
+            alert(`Level Up! Now on Level ${gamestate.level}. New questions incoming!`);
+            startQuizLevel();
+          }
+        }
+      }
+
+      function endQuiz() {
+        quizActive = false;
+        stopTimer();
+        switchScreen('end-screen');
+        finalScoreDisplay.textContent = gamestate.score.toLocaleString();
+      }
+
+      // ================= LIFELINES ==================
+      function updateLifelinesUI(){
+        const buttons = lifelinesPanel.querySelectorAll('button');
+        buttons.forEach(btn => {
+          const lifelineId = btn.dataset.lifeline;
+          const lifeline = gamestate.lifelines[lifelineId];
+          if (!lifeline) return;
+          btn.textContent = `${lifeline.emoji} ${lifeline.name} (${lifeline.uses})`;
+          btn.disabled = (!quizActive || lifeline.uses <= 0 || lifelineActive);
+          btn.title = `${lifeline.description} (Uses left: ${lifeline.uses})`;
+        });
+      }
+
+      function useLifeline(id, btn) {
+        if (lifelineActive) return;
+        const lifeline = gamestate.lifelines[id];
+        if (!lifeline || lifeline.uses < 1) return;
+
+        lifelineActive = true;
+        lifeline.uses--;
+        saveGamestate();
+        updateLifelinesUI();
+        sounds.lifeline.play();
+
+        // Apply lifeline effect:
+        switch(id) {
+          case '50-50': applyFiftyFifty(); break;
+          case 'skip': applySkip(); break;
+          case 'audience-poll': applyAudiencePoll(); break;
+          case 'hint': applyHint(); break;
+          default:
+            lifelineActive = false;
+            updateLifelinesUI();
+        }
+      }
+
+      function applyFiftyFifty() {
+        // Remove two wrong answers randomly
+        const question = currentQuestions[currentQIdx];
+        const correctAnswer = question.correctAnswer;
+        const answerButtons = [...answersContainer.children];
+        // Collect indexes of wrong answers
+        const wrongIndexes = [];
+        answerButtons.forEach((btn, i) => {
+          if (btn.textContent !== correctAnswer) {
+            wrongIndexes.push(i);
+          }
+        });
+        shuffle(wrongIndexes);
+
+        // Disable two random wrong answers
+        let removed = 0;
+        for (const i of wrongIndexes) {
+          const btn = answerButtons[i];
+          if (!btn.disabled && removed < 2) {
+            btn.disabled = true;
+            btn.classList.add('opacity-40', 'line-through');
+            removed++;
+          }
+        }
+
+        lifelineActive = false;
+        updateLifelinesUI();
+      }
+
+      function applySkip() {
+        stopTimer();
+
+        // Skip current question entirely
+        currentQIdx++;
+        if (currentQIdx >= currentQuestions.length) {
+          endQuiz();
+        }
+        else {
+          renderCurrentQuestion();
+        }
+        lifelineActive = false;
+        updateLifelinesUI();
+      }
+
+      function applyAudiencePoll() {
+        // Fake some realistic distribution favoring correct answer
+        const question = currentQuestions[currentQIdx];
+        const correctAnswer = question.correctAnswer;
+        const choiceCount = question.choices.length;
+
+        // Generate percentages summing to 100 with bias to correct
+        const base = 15;
+        const correctPct = Math.min(70 + Math.floor(Math.random() * 15), 85);
+        let remaining = 100 - correctPct;
+        let percentages = question.choices.map(c => base);
+
+        // Assign correct answer percentage
+        const correctIndex = question.choices.indexOf(correctAnswer);
+        percentages[correctIndex] = correctPct;
+
+        // Distribute remainder randomly
+        let indexes = [...Array(choiceCount).keys()].filter(i => i !== correctIndex);
+        shuffle(indexes);
+
+        while (remaining > 0 && indexes.length) {
+          for (const idx of indexes) {
+            if (remaining <= 0) break;
+            let add = Math.min(Math.floor(Math.random() * 5), remaining);
+            percentages[idx] += add;
+            remaining -= add;
+          }
+        }
+
+        // Show modal with results
+        audiencePollResults.innerHTML = '';
+        question.choices.forEach((choice, i) => {
+          const li = document.createElement('li');
+          li.textContent = `${choice}: ${percentages[i]}%`;
+          li.className = choice === correctAnswer ? 'font-bold text-green-400' : '';
+          audiencePollResults.appendChild(li);
+        });
+
+        audiencePollModal.classList.remove('hidden');
+        audiencePollModal.querySelector('button').focus();
+
+        lifelineActive = false;
+        updateLifelinesUI();
+      }
+
+      function applyHint() {
+        // Show first word of correct answer (or a keyword)
+        const question = currentQuestions[currentQIdx];
+        const correctAnswer = question.correctAnswer;
+        const words = correctAnswer.split(' ');
+        const hintWord = words.find(w => w.length > 3) || words[0];
+        hintText.textContent = `Hint: ${hintWord}`;
+        hintText.classList.remove('hidden');
+
+        lifelineActive = false;
+        updateLifelinesUI();
+      }
+
+      closeAudienceModalBtn.addEventListener('click', () => {
+        audiencePollModal.classList.add('hidden');
+      });
+
+      // ================== CONFETTI ==================
+      function launchConfetti() {
+        for(let i=0; i < 30; i++) {
+          createConfettiParticle();
+        }
+      }
+      function createConfettiParticle() {
+        const confetti = document.createElement('div');
+        confetti.className = `confetti ${['blue','red','green'][Math.floor(Math.random()*3)]}`;
+        confetti.style.left = `${Math.random() * window.innerWidth}px`;
+        confetti.style.top = `${window.scrollY + window.innerHeight / 4}px`;
+        confetti.style.animationDelay = `${Math.random()}s`;
+        confettiContainer.appendChild(confetti);
+        setTimeout(() => confetti.remove(), 1100);
+      }
+
+      // =================== THEME (Dark/Light) ======================
+      function applyTheme(theme) {
+        if (theme === 'light') {
+          document.documentElement.classList.remove('dark');
+          document.body.classList.remove('dark');
+          themeBtn.textContent = '🌙';
+        } else {
+          document.documentElement.classList.add('dark');
+          document.body.classList.add('dark');
+          themeBtn.textContent = '☀️';
+        }
+      }
+
+      themeBtn.addEventListener('click', () => {
+        gamestate.currentTheme = gamestate.currentTheme === 'dark' ? 'light' : 'dark';
+        saveGamestate();
+        applyTheme(gamestate.currentTheme);
+      });
+
+
+      // ================= SHOP ===================
+
+      shopItems.forEach(item => {
+        item.addEventListener('click', () => {
+          const type = item.dataset.type;
+          const id = item.dataset.id;
+          const price = parseInt(item.dataset.price);
+
+          if (gamestate.coins < price) {
+            alert("You don't have enough coins to purchase this item.");
+            return;
+          }
+
+          // Process purchase
+          if (type === 'avatar') {
+            if (gamestate.avatarId === id) {
+              alert("You already own this avatar.");
+              return;
+            }
+            gamestate.avatarId = id;
+            gamestate.coins -= price;
+            saveGamestate();
+            updateProfileUI();
+            alert('Avatar purchased and equipped!');
+          }
+          else if (type === 'lifeline') {
+            // Refill all lifelines
+            const refillAmount = 1;
+            for (const key in gamestate.lifelines) {
+              gamestate.lifelines[key].uses = Math.min(gamestate.lifelines[key].uses + refillAmount, gamestate.lifelines[key].maxUses);
+            }
+            gamestate.coins -= price;
+            saveGamestate();
+            updateLifelinesUI();
+            alert('Lifelines refilled!');
+          }
+          else if (type === 'theme') {
+            // Unlock and apply theme (just 'neon' theme example)
+            if (gamestate.themesUnlocked.includes(id)) {
+              alert('Theme already unlocked!');
+              return;
+            }
+            gamestate.themesUnlocked.push(id);
+            gamestate.coins -= price;
+            gamestate.currentTheme = id;
+            saveGamestate();
+            applyTheme(id);
+            alert('Theme purchased and applied!');
+          }
+          else {
+            alert('Unknown item type.');
+          }
+          updateProfileUI();
+        });
+      });
+
+      // ============== QUIZ FLOW ================
+      async function startQuizLevel() {
+        try {
+          currentQuestions = await fetchQuestions(currentCategory, currentDifficulty, 10);
+          currentQIdx = 0;
+          gamestate.score = 0;
+          updateScoreStreakUI();
+          quizActive = true;
+          switchScreen('quiz-screen');
+          renderCurrentQuestion();
+          buildLifelinesUI();
+        } catch(e) {
+          alert('Failed to start quiz, try again later!');
+          switchScreen('home-screen');
+        }
+      }
+
+      // ============== INITIALIZATION ===============
+      function updateScoreStreakUI() {
+        scoreDisplay.textContent = gamestate.score.toLocaleString();
+        streakDisplay.textContent = gamestate.streak;
+        levelDisplay.innerHTML = '⭐️'.repeat(gamestate.level);
+        coinsDisplay.textContent = `Coins: ${gamestate.coins} 🪙`;
+      }
+
+      function openSetupScreen() {
+        switchScreen('setup-screen');
+      }
+
+      // =============== BACK TO HOME BUTTONS =============
+      [backHomeBtn1, backHomeBtn2, backHomeBtn3, backHomeBtn4, homeFromEndBtn].forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopTimer();
+          quizActive = false;
+          switchScreen('home-screen');
+        });
+      });
+
+      // =============== START QUIZ BUTTONS ===============
+      startQuizBtn.addEventListener('click', openSetupScreen);
+      startQuizBtn2.addEventListener('click', () => {
+        currentCategory = categorySelect.value;
+        currentDifficulty = difficultySelect.value;
+        startQuizLevel();
+      });
+
+      // ============== QUIZ SCREEN BUTTONS ================
+      nextBtn.addEventListener('click', () => {
+        nextQuestion();
+      });
+
+      skipBtn.addEventListener('click', () => {
+        const skipLifeline = gamestate.lifelines.skip;
+        if (skipLifeline.uses > 0) {
+          useLifeline('skip');
+        }
+      });
+
+      quitQuizBtn.addEventListener('click', () => {
+        if (confirm('Quit quiz and return to home? Your current progress will be lost.')) {
+          stopTimer();
+          quizActive = false;
+          switchScreen('home-screen');
+        }
+      });
+
+      playAgainBtn.addEventListener('click', () => {
+        gamestate.level = 1;
+        gamestate.score = 0;
+        gamestate.streak = 0;
+        saveGamestate();
+        updateProfileUI();
+        openSetupScreen();
+      });
+
+      homeFromEndBtn.addEventListener('click', () => {
+        switchScreen('home-screen');
+      });
+
+      // ============== DAILY CHALLENGE BUTTONS =============
+      dailyChallengeBtn.addEventListener('click', () => {
+        switchScreen('daily-challenge-screen');
+      });
+
+      startDailyBtn.addEventListener('click', async () => {
+        // For simplicity, daily challenge = one medium difficulty quiz of 5 questions, fixed category Random
+        currentCategory = shuffle(Object.keys(CATEGORY_MAP))[0]; // random category
+        currentDifficulty = 'medium';
+        currentQuestions = await fetchQuestions(currentCategory, currentDifficulty, 5);
+        currentQIdx = 0;
+        gamestate.score = 0;
+        quizActive = true;
+        switchScreen('quiz-screen');
+        renderCurrentQuestion();
+        buildLifelinesUI();
+      });
+
+      backHomeBtn2.addEventListener('click', () => {
+        switchScreen('home-screen');
+      });
+
+      // =============== LEADERBOARD ====================
+      leaderboardBtn.addEventListener('click', () => {
+        switchScreen('leaderboard-screen');
+        loadLeaderboard('global');
+      });
+
+      leaderboardTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          leaderboardTabs.forEach(t => {
+            t.classList.remove('bg-indigo-600', 'text-indigo-100');
+            t.classList.add('bg-indigo-700', 'text-indigo-300');
+            t.setAttribute('aria-selected', 'false');
+            t.tabIndex = -1;
+          });
+          tab.classList.remove('bg-indigo-700', 'text-indigo-300');
+          tab.classList.add('bg-indigo-600', 'text-indigo-100');
+          tab.setAttribute('aria-selected', 'true');
+          tab.tabIndex = 0;
+
+          loadLeaderboard(tab.dataset.tab);
+        });
+      });
+
+      function loadLeaderboard(type = 'global') {
+        leaderboardList.innerHTML = '';
+        // For demonstration: create fake data with gamestate user somewhere in the list
+        const fakeUsers = [];
+        for (let i = 1; i <= 10; i++) {
+          fakeUsers.push({
+            rank: i,
+            username: `Player${i}`,
+            points: 1000 - i * 50,
+            avatarId: AVATAR_LIST[i % AVATAR_LIST.length].id,
+            streak: Math.floor(Math.random() * 10),
+          });
+        }
+        // Insert current user randomly if not in top 10
+        const userRank = Math.max(1, Math.min(10, Math.floor(Math.random() * 10) + 1));
+        // Replace an entry with user
+        fakeUsers[userRank-1] = {
+          rank: userRank,
+          username: gamestate.username,
+          points: gamestate.totalPoints,
+          avatarId: gamestate.avatarId,
+          streak: gamestate.streak,
+        };
+
+        fakeUsers.forEach(user => {
+          const div = document.createElement('div');
+          div.className = `flex items-center gap-3 p-2 rounded hover:bg-indigo-600 transition cursor-default select-text ${
+            user.username === gamestate.username ? 'bg-indigo-600 font-bold' : ''
+          }`;
+          div.innerHTML = `
+            <span class="w-8 flex justify-center font-mono">${user.rank}</span>
+            <img src="${(AVATAR_LIST.find(a => a.id === user.avatarId)?.src) || AVATAR_LIST[0].src}" alt="Avatar" class="w-8 h-8 rounded-full border-2 border-indigo-400" />
+            <span class="flex-grow">${user.username}</span>
+            <span class="font-mono">${user.points.toLocaleString()}</span>
+            <span>🔥${user.streak}</span>
+          `;
+          leaderboardList.appendChild(div);
+        });
+      }
+
+      // =============== SOCIAL SHARE ===================
+      shareBtn.addEventListener('click', () => {
+        const shareText = `${gamestate.username} scored ${gamestate.score} points in Ultimate Trivia Quest! Can you beat me? 🎉🧠`;
+        if (navigator.share) {
+          navigator.share({
+            title: 'Ultimate Trivia Quest Score',
+            text: shareText,
+            url: window.location.href
+          }).catch(console.error);
+        } else {
+          prompt("Copy your score to share!", shareText);
+        }
+      });
+
+      // =============== KEYBOARD ACCESSIBILITY: Allow enter to select lifelines & answers ===================
+
+      document.body.addEventListener('keydown', e => {
+        if (e.key === "Enter") {
+          // When answer buttons or lifelines are focused, invoke click
+          if (document.activeElement) {
+            if (document.activeElement.tagName === 'BUTTON') {
+              document.activeElement.click();
+              e.preventDefault();
+            }
+          }
+        }
+      });
+
+      // ================= INITIAL SETUP ==================
+      loadGamestate();
+      updateProfileUI();
+      applyTheme(gamestate.currentTheme);
+      switchScreen('home-screen');
+
+    })();
+  </script>
+
+</body>
+</html>
